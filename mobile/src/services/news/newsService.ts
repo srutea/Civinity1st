@@ -1,4 +1,5 @@
 import axios, { AxiosError } from 'axios';
+import { Platform } from 'react-native';
 
 import { apiClient } from '../../api/client';
 import {
@@ -10,6 +11,14 @@ import {
   SubmitVerificationPayload,
   SubmitVerificationResponse,
 } from '../../types/news';
+import { STATIC_AREAS, STATIC_NEWS, STATIC_POLICY } from './staticPreviewData';
+
+const isGitHubPagesStaticHost =
+  Platform.OS === 'web' &&
+  typeof window !== 'undefined' &&
+  window.location.hostname.endsWith('github.io') &&
+  !process.env.EXPO_PUBLIC_API_URL &&
+  !process.env.EXPO_PUBLIC_API_BASE_URL;
 
 export class NewsServiceError extends Error {
   readonly code: string;
@@ -57,6 +66,13 @@ export const newsService = {
     areas: BangladeshArea[];
     policy: LocationPolicyInfo;
   }> {
+    if (isGitHubPagesStaticHost) {
+      const q = query?.trim().toLowerCase() ?? '';
+      const filtered = q
+        ? STATIC_AREAS.filter((a) => a.display_label.toLowerCase().includes(q))
+        : STATIC_AREAS;
+      return { areas: filtered, policy: STATIC_POLICY };
+    }
     try {
       const params = query ? { q: query } : undefined;
       const { data } = await apiClient.get<{
@@ -71,6 +87,9 @@ export const newsService = {
   },
 
   async resolveNearestArea(lat: number, lng: number): Promise<BangladeshArea | null> {
+    if (isGitHubPagesStaticHost) {
+      return STATIC_AREAS[0];
+    }
     try {
       const { data } = await apiClient.get<{
         success: boolean;
@@ -87,6 +106,24 @@ export const newsService = {
     policy: LocationPolicyInfo;
     results: NewsItemSummary[];
   }> {
+    if (isGitHubPagesStaticHost) {
+      let items = [...STATIC_NEWS];
+      if (filters.category && filters.category !== 'ALL') {
+        items = items.filter((i) => i.category === filters.category);
+      }
+      if (filters.areaId) {
+        items = items.filter((i) => i.area_id === filters.areaId);
+      }
+      if (filters.q?.trim()) {
+        const q = filters.q.trim().toLowerCase();
+        items = items.filter(
+          (i) =>
+            i.title.toLowerCase().includes(q) ||
+            i.event_location_label.toLowerCase().includes(q)
+        );
+      }
+      return { count: items.length, policy: STATIC_POLICY, results: items };
+    }
     try {
       const params: Record<string, string | number> = {};
       if (filters.lat !== undefined && filters.lat !== null) params.lat = filters.lat;
@@ -143,6 +180,10 @@ export const newsService = {
     newsId: string,
     coords?: { lat: number; lng: number } | null
   ): Promise<NewsItemDetail> {
+    if (isGitHubPagesStaticHost) {
+      const found = STATIC_NEWS.find((n) => n.id === newsId) ?? STATIC_NEWS[0];
+      return found;
+    }
     try {
       const params = coords ? { lat: coords.lat, lng: coords.lng } : undefined;
       const { data } = await apiClient.get<{

@@ -12,6 +12,7 @@ backend/staticfiles/
 mobile/node_modules/
 mobile/.expo/
 mobile/.expo-verify-dist/
+mobile/.gh-pages-dist/
 mobile/.env
 *.hbc
 
